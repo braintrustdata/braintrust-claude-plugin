@@ -105,6 +105,51 @@ bt trace import claude SESSION_ID --attach
 `run` leaves your saved settings alone. `import` reads a saved transcript;
 `--attach` follows it until Ctrl-C. Imports include only what the agent recorded.
 
+## Plugin evals
+
+`bt trace eval claude` runs a
+[`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) suite and
+syncs it to Braintrust when it finishes. Arguments after `--` go to
+`claude plugin eval` unchanged:
+
+```bash
+bt trace eval --project my-plugin-evals claude -- ./my-plugin --runs 3
+bt trace eval claude --tag ci --base-experiment main-baseline -- . --trust-plugin --model claude-sonnet-5-5
+```
+
+Each sync writes:
+
+- A dataset named `claude-plugin-eval · <plugin>`, with one record per case
+  (the case prompt and its grader definitions). Use `--dataset NAME` to choose
+  another name, or `--no-dataset` to skip it.
+- One experiment per ablation arm: `with plugin` and, when the suite runs a
+  no-plugin baseline, `baseline`. The with-plugin experiment uses the baseline
+  as its comparison base, so Braintrust shows the delta for every score.
+  `--base-experiment NAME` compares against a different experiment instead.
+- One `eval` row per agent run. Its children are a score span for each grader
+  verdict (`1` or `0`), a `run_score` span with the run's weighted score, and
+  the run's Claude Code session (turns, LLM calls with token usage, and tool
+  calls), traced with the same translator as live sessions.
+
+To capture each run's session, `bt` passes `--keep-temp` to `claude plugin eval`
+and deletes the kept sandboxes after syncing. If you pass `--keep-temp`
+yourself, they are left in place. Results go to the `--output-dir` you pass, or
+to a temporary directory whose path appears in the output. `bt` never passes
+`--trust-plugin` for you.
+
+To sync a result that already exists, such as one produced in CI, use `--from`
+with an `aggregate-result.json`, a `--json` result file, or a results
+directory:
+
+```bash
+bt trace eval claude --from evals/results/2026-12-01T17-02-11-482Z
+```
+
+Agent sessions are imported only when the suite ran with `--keep-temp` and its
+sandboxes still exist. Otherwise the rows and scores are synced without them.
+Syncing the same result again updates the same dataset records, experiments,
+and rows instead of duplicating them.
+
 ## Manage tracing
 
 ```bash
