@@ -150,6 +150,48 @@ sandboxes still exist. Otherwise the rows and scores are synced without them.
 Syncing the same result again updates the same dataset records, experiments,
 and rows instead of duplicating them.
 
+## Skill evals
+
+[skill-creator](https://code.claude.com/docs/en/skills#run-evals-with-skill-creator)
+evals run inside a Claude Code session instead of from a command, so `bt`
+syncs the results they leave on disk. Point `--from` at a benchmark iteration
+directory, or at a description trigger eval result:
+
+```bash
+bt trace eval --project my-skill-evals claude --from my-skill-workspace/iteration-2
+bt trace eval claude --from trigger-eval.json        # run_eval.py output
+bt trace eval claude --from results/2026-12-01_103000 --experiment-prefix my-skill  # run_loop.py --results-dir
+```
+
+You can also ask Claude to run the command after it grades and aggregates an
+iteration.
+
+A benchmark iteration writes:
+
+- A dataset named `claude-skill-eval · <skill>`, with one record per eval
+  (its prompt and assertions), shared across iterations.
+- One experiment per configuration, such as `with skill` and `without skill`.
+  The `without_skill` (or `old_skill`) experiment is the comparison base of
+  the others, so Braintrust shows the skill's effect on every score.
+- One `eval` row per run. Its children are a score span for each graded
+  expectation (`1` or `0`, named by its text), a `pass_rate` span, and the
+  run's subagent session (turns, LLM calls with token usage, and tool calls).
+
+`bt` finds each run's session by its launch prompt. skill-creator tells
+each executor subagent `Save outputs to: <run>/outputs/`, and `bt` matches
+that path among the subagent transcripts under `~/.claude/projects` (or
+`CLAUDE_CONFIG_DIR`). Runs without `grading.json` are synced without scores,
+and runs without a matching transcript are synced without a session.
+
+A trigger eval writes one experiment per evaluated description, with a row
+per query: `expected` is whether the skill should trigger, and the
+`trigger_passed` and `trigger_accuracy` scores record how it did. For a
+`run_loop.py` result, each iteration's experiment is compared to the first
+(the original description), and rows record their `train` or `test` split.
+`run_loop.py` results do not name their skill, so pass `--experiment-prefix <SKILL>` to name it, or choose a dataset with `--dataset` or `--no-dataset`.
+Trigger evals run `claude -p` without recording which session answered
+which query, so these experiments have no agent sessions.
+
 ## Manage tracing
 
 ```bash

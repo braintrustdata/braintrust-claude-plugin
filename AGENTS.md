@@ -29,5 +29,5 @@ claude-plugin/
 ## Style conventions
 
 - Use sentence case for all text (capitalize first word only, except for proper nouns and code references)
-- Keep criteria concise and specific
+- Keep eval criteria (the `expected` lists scored by `criteria_scorer` in `evals/scorers.py`) concise and specific: the LLM judge checks each criterion in a separate call
 - Reference exact function/method names with proper casing (e.g., `init_dataset()`, `Eval()`, `Factuality`)
